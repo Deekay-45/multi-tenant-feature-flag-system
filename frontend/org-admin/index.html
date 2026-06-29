@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Org Admin Portal | Feature Flag Management</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚙️</text></svg>">
+  <style>
+    :root {
+      --bg-primary: #0a0a0c;
+      --bg-secondary: rgba(18, 18, 24, 0.7);
+      --accent-color: #00d2ff;
+      --accent-glow: rgba(0, 210, 255, 0.4);
+      --text-main: #f5f5f7;
+      --text-muted: #8e8e93;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      --error-color: #ff453a;
+      --success-color: #30d158;
+      --switch-on: #30d158;
+      --switch-off: #3a3a3c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 50% -20%, #112d42, var(--bg-primary) 75%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: hidden;
+      padding: 20px;
+    }
+
+    /* Container Transitions */
+    .view-container {
+      width: 100%;
+      max-width: 1100px;
+      opacity: 0;
+      transform: translateY(15px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+      display: none;
+    }
+
+    .view-container.active {
+      display: block;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Glassmorphism Panel */
+    .glass-panel {
+      background: var(--bg-secondary);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 40px;
+      box-shadow: var(--glass-shadow);
+    }
+
+    /* Auth Box (Signup / Login) */
+    .auth-box {
+      max-width: 440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .header-group {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .header-group h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .header-group p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-size: 1rem;
+      transition: all 0.3s ease;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 12px var(--accent-glow);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    select.form-control {
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg fill='white' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 40px;
+    }
+
+    select.form-control option {
+      background-color: #1c1c1e;
+      color: var(--text-main);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent-color) 0%, #0072ff 100%);
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(0, 210, 255, 0.25);
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0, 210, 255, 0.45);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: all 0.3s ease;
+      box-shadow: none;
+      width: auto;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--text-muted);
+    }
+
+    .btn-danger {
+      background: rgba(255, 69, 58, 0.15);
+      border: 1px solid rgba(255, 69, 58, 0.3);
+      color: var(--error-color);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s ease;
+    }
+
+    .btn-danger:hover {
+      background: rgba(255, 69, 58, 0.3);
+    }
+
+    .btn-edit {
+      background: rgba(0, 210, 255, 0.15);
+      border: 1px solid rgba(0, 210, 255, 0.3);
+      color: var(--accent-color);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s ease;
+      margin-right: 6px;
+    }
+
+    .btn-edit:hover {
+      background: rgba(0, 210, 255, 0.3);
+    }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+      display: none;
+      border: 1px solid transparent;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .alert-error {
+      background: rgba(255, 69, 58, 0.1);
+      color: var(--error-color);
+      border-color: rgba(255, 69, 58, 0.2);
+      display: block;
+    }
+
+    .alert-success {
+      background: rgba(48, 209, 88, 0.1);
+      color: var(--success-color);
+      border-color: rgba(48, 209, 88, 0.2);
+      display: block;
+    }
+
+    .auth-toggle-link {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .auth-toggle-link a {
+      color: var(--accent-color);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .auth-toggle-link a:hover {
+      text-decoration: underline;
+    }
+
+    /* Dashboard Header */
+    .dashboard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 40px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 20px;
+    }
+
+    .dashboard-header h2 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #00d2ff 0%, #0072ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .user-badge {
+      background: rgba(0, 210, 255, 0.15);
+      border: 1px solid rgba(0, 210, 255, 0.3);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #00d2ff;
+    }
+
+    /* Dashboard Grid Layout */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 30px;
+    }
+
+    @media (max-width: 900px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+      body {
+        align-items: flex-start;
+      }
+    }
+
+    /* Table Container */
+    .table-container {
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th {
+      background: rgba(255, 255, 255, 0.02);
+      padding: 16px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    td {
+      padding: 16px;
+      font-size: 0.95rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.01);
+    }
+
+    .flag-key {
+      font-family: monospace;
+      font-weight: 600;
+      color: var(--text-main);
+      background: rgba(255,255,255,0.05);
+      padding: 4px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+
+    .flag-description {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      max-width: 250px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Custom iOS-style Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 26px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--switch-off);
+      transition: .3s;
+      border-radius: 34px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--switch-on);
+    }
+
+    input:focus + .slider {
+      box-shadow: 0 0 1px var(--switch-on);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(22px);
+    }
+
+    /* Add/Edit Modal/Card styling */
+    .form-panel {
+      padding: 24px; 
+      background: rgba(255,255,255,0.01); 
+      border-radius: 12px;
+      position: sticky;
+      top: 20px;
+    }
+
+    .form-title {
+      margin-bottom: 20px; 
+      font-size: 1.15rem; 
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cancel-edit-btn {
+      color: var(--error-color);
+      background: none;
+      border: none;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .cancel-edit-btn:hover {
+      text-decoration: underline;
+    }
+
+    .loading-row {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 30px;
+    }
+
+    /* Custom Checkbox inline with label */
+    .checkbox-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-container input {
+      display: none;
+    }
+
+    .checkbox-indicator {
+      width: 20px;
+      height: 20px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background: rgba(255,255,255,0.04);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: all 0.2s ease;
+    }
+
+    .checkbox-container input:checked + .checkbox-indicator {
+      background: var(--success-color);
+      border-color: var(--success-color);
+    }
+
+    .checkbox-container input:checked + .checkbox-indicator::after {
+      content: "✓";
+      color: white;
+      font-weight: bold;
+      font-size: 0.8rem;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- VIEW 1: SIGNUP -->
+  <div id="signup-view" class="view-container">
+    <div class="glass-panel auth-box">
+      <div class="header-group">
+        <h1>Admin Register</h1>
+        <p>Register as an Organization Administrator</p>
+      </div>
+
+      <div id="signup-alert" class="alert"></div>
+
+      <form id="signup-form">
+        <div class="form-group">
+          <label for="signup-org">Select Organization</label>
+          <select id="signup-org" class="form-control" required>
+            <option value="" disabled selected>Loading organizations...</option>
+          </select>
+          <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 5px;">
+            Don't see your org? Ask Super Admin to create it first.
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="signup-username">Username</label>
+          <input type="text" id="signup-username" class="form-control" placeholder="Choose a username" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="signup-password">Password</label>
+          <input type="password" id="signup-password" class="form-control" placeholder="••••••••" required autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn">Create Admin Account</button>
+      </form>
+      
+      <div class="auth-toggle-link">
+        Already have an admin account? <a href="#" id="go-to-login">Log In</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 2: LOGIN -->
+  <div id="login-view" class="view-container active">
+    <div class="glass-panel auth-box">
+      <div class="header-group">
+        <h1>Admin Portal</h1>
+        <p>Organization Admin Login</p>
+      </div>
+
+      <div id="login-alert" class="alert"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input type="text" id="login-username" class="form-control" placeholder="Enter your username" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn">Authorized Login</button>
+      </form>
+      
+      <div class="auth-toggle-link">
+        Need to register a new admin? <a href="#" id="go-to-signup">Sign Up</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 3: DASHBOARD -->
+  <div id="dashboard-view" class="view-container">
+    <div class="glass-panel">
+      <div class="dashboard-header">
+        <div>
+          <h2>Feature Flags Console</h2>
+          <div id="org-banner" style="font-size: 0.9rem; color: var(--text-muted); margin-top: 5px;">Organization: loading...</div>
+        </div>
+        <div class="user-info">
+          <span id="user-display" class="user-badge">Admin</span>
+          <button id="logout-btn" class="btn-secondary">Logout</button>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- Sidebar: Form to create/edit flag -->
+        <div>
+          <div class="glass-panel form-panel">
+            <h3 id="form-title" class="form-title">
+              <span>Create Feature Flag</span>
+              <button id="cancel-edit-btn" class="cancel-edit-btn" style="display: none;">Cancel Edit</button>
+            </h3>
+            
+            <div id="flag-form-alert" class="alert"></div>
+
+            <form id="flag-form">
+              <input type="hidden" id="flag-id">
+              <div class="form-group">
+                <label for="flag-key-input">Flag Key</label>
+                <input type="text" id="flag-key-input" class="form-control" placeholder="e.g. beta_ui_v2" required>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
+                  Only letters, numbers, dashes, underscores.
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="flag-desc-input">Description</label>
+                <textarea id="flag-desc-input" class="form-control" placeholder="Describe the purpose of this flag..." style="resize: vertical; min-height: 80px;"></textarea>
+              </div>
+              <div class="form-group" style="margin-bottom: 25px;">
+                <label class="checkbox-container">
+                  <input type="checkbox" id="flag-enabled-input">
+                  <span class="checkbox-indicator"></span>
+                  <span style="font-size: 0.9rem; font-weight: 500;">Enable feature by default</span>
+                </label>
+              </div>
+              <button type="submit" id="flag-submit-btn" class="btn">Create Flag</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Main Area: List of Feature Flags -->
+        <div>
+          <h3 style="margin-bottom: 20px; font-size: 1.15rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center;">
+            <span>Feature Flags Scoped to your Org</span>
+            <button id="refresh-btn" class="btn-secondary" style="font-size: 0.8rem; padding: 4px 10px;">🔄 Refresh</button>
+          </h3>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 35%;">Key</th>
+                  <th style="width: 35%;">Description</th>
+                  <th style="width: 15%;">Status</th>
+                  <th style="width: 15%;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="flags-table-body">
+                <tr>
+                  <td colspan="4" class="loading-row">Loading feature flags...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    let editingFlag = null;
+    let organizationsList = [];
+
+    // Views
+    const loginView = document.getElementById('login-view');
+    const signupView = document.getElementById('signup-view');
+    const dashboardView = document.getElementById('dashboard-view');
+    
+    // Auth Forms & Alerts
+    const loginForm = document.getElementById('login-form');
+    const loginAlert = document.getElementById('login-alert');
+    const signupForm = document.getElementById('signup-form');
+    const signupAlert = document.getElementById('signup-alert');
+    const signupOrgSelect = document.getElementById('signup-org');
+    
+    // Navigation Triggers
+    const goToSignup = document.getElementById('go-to-signup');
+    const goToLogin = document.getElementById('go-to-login');
+    const logoutBtn = document.getElementById('logout-btn');
+
+    // Dashboard Elements
+    const userDisplay = document.getElementById('user-display');
+    const orgBanner = document.getElementById('org-banner');
+    const flagForm = document.getElementById('flag-form');
+    const flagFormAlert = document.getElementById('flag-form-alert');
+    const flagKeyInput = document.getElementById('flag-key-input');
+    const flagDescInput = document.getElementById('flag-desc-input');
+    const flagEnabledInput = document.getElementById('flag-enabled-input');
+    const flagSubmitBtn = document.getElementById('flag-submit-btn');
+    const formTitle = document.getElementById('form-title').querySelector('span');
+    const cancelEditBtn = document.getElementById('cancel-edit-btn');
+    const flagsTableBody = document.getElementById('flags-table-body');
+    const refreshBtn = document.getElementById('refresh-btn');
+
+    // Init
+    document.addEventListener('DOMContentLoaded', () => {
+      checkAuth();
+      loadOrganizationsList();
+    });
+
+    function checkAuth() {
+      const token = localStorage.getItem('org_admin_token');
+      const username = localStorage.getItem('org_admin_username');
+      
+      if (token) {
+        userDisplay.textContent = `👤 ${username}`;
+        showView('dashboard');
+        loadFlags();
+        // Resolve Org Name
+        resolveOrgName();
+      } else {
+        showView('login');
+      }
+    }
+
+    function showView(viewName) {
+      const allViews = [loginView, signupView, dashboardView];
+      allViews.forEach(v => {
+        v.classList.remove('active');
+        v.style.display = 'none';
+      });
+
+      let targetView;
+      if (viewName === 'login') targetView = loginView;
+      else if (viewName === 'signup') targetView = signupView;
+      else targetView = dashboardView;
+
+      targetView.style.display = 'block';
+      setTimeout(() => targetView.classList.add('active'), 50);
+    }
+
+    // Toggle navigation
+    goToSignup.addEventListener('click', (e) => {
+      e.preventDefault();
+      showView('signup');
+      loadOrganizationsList();
+    });
+
+    goToLogin.addEventListener('click', (e) => {
+      e.preventDefault();
+      showView('login');
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      localStorage.removeItem('org_admin_token');
+      localStorage.removeItem('org_admin_username');
+      localStorage.removeItem('org_admin_org_id');
+      showView('login');
+    });
+
+    refreshBtn.addEventListener('click', loadFlags);
+
+    // Load orgs for signup select
+    async function loadOrganizationsList() {
+      try {
+        const response = await fetch(`${API_URL}/organizations`);
+        if (!response.ok) throw new Error();
+        organizationsList = await response.json();
+        
+        signupOrgSelect.innerHTML = '<option value="" disabled selected>Choose your organization...</option>';
+        organizationsList.forEach(org => {
+          const opt = document.createElement('option');
+          opt.value = org.id;
+          opt.textContent = org.name;
+          signupOrgSelect.appendChild(opt);
+        });
+
+        if (organizationsList.length === 0) {
+          signupOrgSelect.innerHTML = '<option value="" disabled selected>No organizations found.</option>';
+        }
+      } catch (err) {
+        signupOrgSelect.innerHTML = '<option value="" disabled selected>Failed to load organizations</option>';
+      }
+    }
+
+    async function resolveOrgName() {
+      const orgId = localStorage.getItem('org_admin_org_id');
+      if (!orgId) return;
+
+      if (organizationsList.length === 0) {
+        try {
+          const response = await fetch(`${API_URL}/organizations`);
+          if (response.ok) {
+            organizationsList = await response.json();
+          }
+        } catch(e) {}
+      }
+
+      const match = organizationsList.find(o => o.id == orgId);
+      if (match) {
+        orgBanner.textContent = `Organization: ${match.name}`;
+      } else {
+        orgBanner.textContent = `Organization ID: #${orgId}`;
+      }
+    }
+
+    // Form signup submit
+    signupForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      signupAlert.className = 'alert';
+      signupAlert.style.display = 'none';
+
+      const organization_id = signupOrgSelect.value;
+      const username = document.getElementById('signup-username').value;
+      const password = document.getElementById('signup-password').value;
+
+      try {
+        const response = await fetch(`${API_URL}/auth/signup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password, organization_id })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Registration failed');
+
+        signupAlert.textContent = 'Account created successfully! Redirecting to login...';
+        signupAlert.className = 'alert alert-success';
+        signupAlert.style.display = 'block';
+        signupForm.reset();
+
+        setTimeout(() => {
+          showView('login');
+        }, 1500);
+
+      } catch (err) {
+        signupAlert.textContent = err.message;
+        signupAlert.className = 'alert alert-error';
+        signupAlert.style.display = 'block';
+      }
+    });
+
+    // Form login submit
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginAlert.className = 'alert';
+      loginAlert.style.display = 'none';
+
+      const username = document.getElementById('login-username').value;
+      const password = document.getElementById('login-password').value;
+
+      try {
+        const response = await fetch(`${API_URL}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Invalid credentials');
+
+        localStorage.setItem('org_admin_token', data.token);
+        localStorage.setItem('org_admin_username', data.username);
+        localStorage.setItem('org_admin_org_id', data.organization_id);
+
+        loginAlert.textContent = 'Login successful!';
+        loginAlert.className = 'alert alert-success';
+        loginAlert.style.display = 'block';
+
+        setTimeout(() => {
+          loginForm.reset();
+          checkAuth();
+        }, 800);
+
+      } catch (err) {
+        loginAlert.textContent = err.message;
+        loginAlert.className = 'alert alert-error';
+        loginAlert.style.display = 'block';
+      }
+    });
+
+    // Fetch and display Flags
+    async function loadFlags() {
+      flagsTableBody.innerHTML = '<tr><td colspan="4" class="loading-row">Loading feature flags...</td></tr>';
+      const token = localStorage.getItem('org_admin_token');
+
+      try {
+        const response = await fetch(`${API_URL}/flags`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (response.status === 401 || response.status === 403) {
+          // Token expired or invalid
+          logoutBtn.click();
+          return;
+        }
+
+        if (!response.ok) throw new Error('Failed to load flags');
+        const flags = await response.json();
+
+        if (flags.length === 0) {
+          flagsTableBody.innerHTML = '<tr><td colspan="4" class="loading-row">No feature flags created yet. Create one!</td></tr>';
+          return;
+        }
+
+        flagsTableBody.innerHTML = '';
+        flags.forEach(flag => {
+          const tr = document.createElement('tr');
+          
+          // Switch cell
+          const switchCell = document.createElement('td');
+          switchCell.innerHTML = `
+            <label class="switch">
+              <input type="checkbox" class="toggle-status-chk" data-id="${flag.id}" data-key="${escapeHTML(flag.key)}" data-desc="${escapeHTML(flag.description)}" ${flag.is_enabled ? 'checked' : ''}>
+              <span class="slider"></span>
+            </label>
+          `;
+          
+          tr.innerHTML = `
+            <td><span class="flag-key">${escapeHTML(flag.key)}</span></td>
+            <td><div class="flag-description" title="${escapeHTML(flag.description)}">${escapeHTML(flag.description || 'No description')}</div></td>
+          `;
+          
+          tr.appendChild(switchCell);
+
+          // Actions Cell
+          const actionCell = document.createElement('td');
+          
+          const editBtn = document.createElement('button');
+          editBtn.className = 'btn-edit';
+          editBtn.textContent = 'Edit';
+          editBtn.addEventListener('click', () => startEditFlag(flag));
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn-danger';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => deleteFlag(flag.id));
+
+          actionCell.appendChild(editBtn);
+          actionCell.appendChild(delBtn);
+          tr.appendChild(actionCell);
+
+          flagsTableBody.appendChild(tr);
+        });
+
+        // Add event listeners to toggle switches
+        document.querySelectorAll('.toggle-status-chk').forEach(chk => {
+          chk.addEventListener('change', async (e) => {
+            const input = e.target;
+            const flagId = input.dataset.id;
+            const flagKey = input.dataset.key;
+            const flagDesc = input.dataset.desc;
+            const isEnabled = input.checked;
+
+            try {
+              const res = await fetch(`${API_URL}/flags/${flagId}`, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ key: flagKey, description: flagDesc, is_enabled: isEnabled })
+              });
+              
+              if (!res.ok) {
+                const errData = await res.json();
+                throw new Error(errData.error || 'Failed to toggle status');
+              }
+            } catch (err) {
+              alert(`Error: ${err.message}`);
+              input.checked = !isEnabled; // Revert checkbox visual
+            }
+          });
+        });
+
+      } catch (err) {
+        flagsTableBody.innerHTML = `<tr><td colspan="4" class="loading-row" style="color: var(--error-color);">Error: ${err.message}</td></tr>`;
+      }
+    }
+
+    // Create / Edit Flag Submit
+    flagForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      flagFormAlert.className = 'alert';
+      flagFormAlert.style.display = 'none';
+
+      const key = flagKeyInput.value;
+      const description = flagDescInput.value;
+      const is_enabled = flagEnabledInput.checked;
+      const token = localStorage.getItem('org_admin_token');
+
+      const isEdit = editingFlag !== null;
+      const url = isEdit ? `${API_URL}/flags/${editingFlag.id}` : `${API_URL}/flags`;
+      const method = isEdit ? 'PUT' : 'POST';
+
+      try {
+        const response = await fetch(url, {
+          method: method,
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ key, description, is_enabled })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Operation failed');
+
+        flagFormAlert.textContent = isEdit ? 'Feature flag updated!' : 'Feature flag created!';
+        flagFormAlert.className = 'alert alert-success';
+        flagFormAlert.style.display = 'block';
+
+        setTimeout(() => {
+          flagFormAlert.style.display = 'none';
+        }, 3000);
+
+        resetFlagForm();
+        loadFlags();
+
+      } catch (err) {
+        flagFormAlert.textContent = err.message;
+        flagFormAlert.className = 'alert alert-error';
+        flagFormAlert.style.display = 'block';
+      }
+    });
+
+    function startEditFlag(flag) {
+      editingFlag = flag;
+      formTitle.textContent = 'Edit Feature Flag';
+      flagKeyInput.value = flag.key;
+      flagDescInput.value = flag.description || '';
+      flagEnabledInput.checked = flag.is_enabled;
+      flagSubmitBtn.textContent = 'Save Changes';
+      cancelEditBtn.style.display = 'inline-block';
+      flagKeyInput.focus();
+    }
+
+    cancelEditBtn.addEventListener('click', resetFlagForm);
+
+    function resetFlagForm() {
+      editingFlag = null;
+      formTitle.textContent = 'Create Feature Flag';
+      flagForm.reset();
+      flagSubmitBtn.textContent = 'Create Flag';
+      cancelEditBtn.style.display = 'none';
+    }
+
+    async function deleteFlag(flagId) {
+      if (!confirm('Are you sure you want to delete this feature flag? This action is permanent.')) return;
+      const token = localStorage.getItem('org_admin_token');
+
+      try {
+        const response = await fetch(`${API_URL}/flags/${flagId}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!response.ok) {
+          const errData = await response.json();
+          throw new Error(errData.error || 'Failed to delete flag');
+        }
+
+        loadFlags();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return str.replace(/[&<>'"]/g, 
+        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+      );
+    }
+  </script>
+</body>
+</html>

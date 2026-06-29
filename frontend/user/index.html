@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Verification Portal | Feature Flags</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+  <style>
+    :root {
+      --bg-primary: #0a0a0c;
+      --bg-secondary: rgba(18, 18, 24, 0.75);
+      --accent-color: #30d158;
+      --accent-glow: rgba(48, 209, 88, 0.35);
+      --text-main: #f5f5f7;
+      --text-muted: #8e8e93;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --glass-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
+      --error-color: #ff453a;
+      --success-color: #30d158;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 50% -20%, #15321f, var(--bg-primary) 75%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: hidden;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 520px;
+      animation: fadeInUp 0.6s ease;
+    }
+
+    .glass-panel {
+      background: var(--bg-secondary);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: var(--glass-shadow);
+    }
+
+    .header-group {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .header-group h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #5af78e 0%, #17c082 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .header-group p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .form-group {
+      margin-bottom: 22px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      color: var(--text-main);
+      font-size: 1.05rem;
+      transition: all 0.3s ease;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 12px var(--accent-glow);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    select.form-control {
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg fill='white' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 40px;
+    }
+
+    select.form-control option {
+      background-color: #1c1c1e;
+      color: var(--text-main);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, var(--accent-color) 0%, #17c082 100%);
+      border: none;
+      border-radius: 10px;
+      color: #07170a;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(48, 209, 88, 0.25);
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(48, 209, 88, 0.45);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Result Card styling */
+    .result-card {
+      margin-top: 30px;
+      padding: 24px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border-color);
+      display: none;
+      text-align: center;
+      animation: scaleUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 12px 24px;
+      border-radius: 30px;
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 0 25px rgba(255,255,255,0.05);
+    }
+
+    .status-badge.enabled {
+      background: rgba(48, 209, 88, 0.15);
+      color: var(--success-color);
+      border: 1px solid rgba(48, 209, 88, 0.3);
+      box-shadow: 0 0 20px rgba(48, 209, 88, 0.2);
+    }
+
+    .status-badge.disabled {
+      background: rgba(255, 69, 58, 0.15);
+      color: var(--error-color);
+      border: 1px solid rgba(255, 69, 58, 0.3);
+      box-shadow: 0 0 20px rgba(255, 69, 58, 0.2);
+    }
+
+    .metrics {
+      display: flex;
+      justify-content: space-around;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 20px;
+      margin-top: 10px;
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .metric-value {
+      font-family: monospace;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .metric-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Helper navigation at the top */
+    .portal-nav {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .portal-nav a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 500;
+      transition: color 0.3s;
+    }
+
+    .portal-nav a:hover {
+      color: var(--text-main);
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes scaleUp {
+      from { transform: scale(0.95); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Portal switcher helper links -->
+    <div class="portal-nav">
+      <a href="/super-admin" target="_blank">🛡️ Super Admin Portal</a>
+      <span style="color: var(--border-color)">|</span>
+      <a href="/org-admin" target="_blank">⚙️ Org Admin Portal</a>
+    </div>
+
+    <div class="glass-panel">
+      <div class="header-group">
+        <h1>Feature Evaluator</h1>
+        <p>Instant Feature Flag Verification Portal</p>
+      </div>
+
+      <form id="evaluation-form">
+        <div class="form-group">
+          <label for="org-select">Your Organization</label>
+          <select id="org-select" class="form-control" required>
+            <option value="" disabled selected>Loading organizations...</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="flag-key">Feature Flag Key</label>
+          <input type="text" id="flag-key" class="form-control" placeholder="e.g. beta_ui_v2" required autocomplete="off">
+        </div>
+
+        <button type="submit" class="btn">⚡ Check Status</button>
+      </form>
+
+      <!-- RESULT PANEL -->
+      <div id="result-panel" class="result-card">
+        <div id="status-badge" class="status-badge">ENABLED</div>
+        
+        <div class="metrics">
+          <div class="metric-item">
+            <span id="speed-value" class="metric-value">0.05 ms</span>
+            <span class="metric-label">Evaluation Speed</span>
+          </div>
+          <div class="metric-item">
+            <span class="metric-value" style="color: #30d158;">🟢 Active</span>
+            <span class="metric-label">In-Memory Cache</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    const orgSelect = document.getElementById('org-select');
+    const evaluationForm = document.getElementById('evaluation-form');
+    const resultPanel = document.getElementById('result-panel');
+    const statusBadge = document.getElementById('status-badge');
+    const speedValue = document.getElementById('speed-value');
+
+    // Init: Load Organizations
+    document.addEventListener('DOMContentLoaded', () => {
+      loadOrganizations();
+    });
+
+    async function loadOrganizations() {
+      try {
+        const response = await fetch(`${API_URL}/organizations`);
+        if (!response.ok) throw new Error();
+        const orgs = await response.json();
+
+        orgSelect.innerHTML = '<option value="" disabled selected>Select your organization...</option>';
+        orgs.forEach(org => {
+          const opt = document.createElement('option');
+          opt.value = org.id;
+          opt.textContent = org.name;
+          orgSelect.appendChild(opt);
+        });
+
+        if (orgs.length === 0) {
+          orgSelect.innerHTML = '<option value="" disabled selected>No organizations found.</option>';
+        }
+      } catch (err) {
+        orgSelect.innerHTML = '<option value="" disabled selected>Failed to load organizations</option>';
+      }
+    }
+
+    evaluationForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const orgId = orgSelect.value;
+      const key = document.getElementById('flag-key').value.trim();
+
+      if (!orgId || !key) return;
+
+      try {
+        const response = await fetch(`${API_URL}/flags/check?organization_id=${orgId}&key=${encodeURIComponent(key)}`);
+        const data = await response.json();
+
+        if (!response.ok) throw new Error(data.error || 'Evaluation failed');
+
+        // Show status
+        if (data.enabled) {
+          statusBadge.textContent = '🟢 ENABLED';
+          statusBadge.className = 'status-badge enabled';
+        } else {
+          statusBadge.textContent = '🔴 DISABLED';
+          statusBadge.className = 'status-badge disabled';
+        }
+
+        // Show evaluation speed
+        speedValue.textContent = `${data.evaluationTimeMs.toFixed(3)} ms`;
+
+        // Display results panel
+        resultPanel.style.display = 'block';
+
+      } catch (err) {
+        alert(`Evaluation error: ${err.message}`);
+        resultPanel.style.display = 'none';
+      }
+    });
+  </script>
+</body>
+</html>

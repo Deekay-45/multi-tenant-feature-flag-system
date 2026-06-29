@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Super Admin Portal | Feature Flag Management</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡️</text></svg>">
+  <style>
+    :root {
+      --bg-primary: #0a0a0c;
+      --bg-secondary: rgba(18, 18, 24, 0.7);
+      --accent-color: #7c4dff;
+      --accent-glow: rgba(124, 77, 255, 0.4);
+      --text-main: #f5f5f7;
+      --text-muted: #8e8e93;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      --error-color: #ff453a;
+      --success-color: #30d158;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 50% -20%, #201a35, var(--bg-primary) 70%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* Container Transitions */
+    .view-container {
+      width: 100%;
+      max-width: 1000px;
+      margin: 20px;
+      opacity: 0;
+      transform: translateY(15px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+      display: none;
+    }
+
+    .view-container.active {
+      display: block;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Glassmorphism Panel */
+    .glass-panel {
+      background: var(--bg-secondary);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 40px;
+      box-shadow: var(--glass-shadow);
+    }
+
+    /* Login Form Styles */
+    .login-box {
+      max-width: 420px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .header-group {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .header-group h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .header-group p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+      position: relative;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-size: 1rem;
+      transition: all 0.3s ease;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 12px var(--accent-glow);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent-color) 0%, #9e73ff 100%);
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(124, 77, 255, 0.3);
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(124, 77, 255, 0.5);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+      display: none;
+      border: 1px solid transparent;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .alert-error {
+      background: rgba(255, 69, 58, 0.1);
+      color: var(--error-color);
+      border-color: rgba(255, 69, 58, 0.2);
+      display: block;
+    }
+
+    .alert-success {
+      background: rgba(48, 209, 88, 0.1);
+      color: var(--success-color);
+      border-color: rgba(48, 209, 88, 0.2);
+      display: block;
+    }
+
+    /* Dashboard Header */
+    .dashboard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 40px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 20px;
+    }
+
+    .dashboard-header h2 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #7c4dff 0%, #b388ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .user-badge {
+      background: rgba(124, 77, 255, 0.15);
+      border: 1px solid rgba(124, 77, 255, 0.3);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #b388ff;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: all 0.3s ease;
+      box-shadow: none;
+      width: auto;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--text-muted);
+      transform: none;
+      box-shadow: none;
+    }
+
+    /* Content Layout */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 30px;
+    }
+
+    @media (max-width: 768px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+      body {
+        align-items: flex-start;
+      }
+    }
+
+    /* Table Styles */
+    .table-container {
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th {
+      background: rgba(255, 255, 255, 0.02);
+      padding: 16px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    td {
+      padding: 16px;
+      font-size: 0.95rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.01);
+    }
+
+    .org-id {
+      font-family: monospace;
+      color: var(--text-muted);
+    }
+
+    .stat-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+    }
+
+    .stat-badge.purple {
+      background: rgba(124, 77, 255, 0.1);
+      color: #b388ff;
+    }
+
+    .loading-row {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 30px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- VIEW 1: LOGIN -->
+  <div id="login-view" class="view-container active">
+    <div class="glass-panel login-box">
+      <div class="header-group">
+        <h1>Super Admin</h1>
+        <p>Software Host System Portal</p>
+      </div>
+
+      <div id="login-alert" class="alert"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" class="form-control" placeholder="Enter super-admin username" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn">Secure Login</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- VIEW 2: DASHBOARD -->
+  <div id="dashboard-view" class="view-container">
+    <div class="glass-panel">
+      <div class="dashboard-header">
+        <div>
+          <h2>Super Admin Console</h2>
+        </div>
+        <div class="user-info">
+          <span id="user-display" class="user-badge">Host</span>
+          <button id="logout-btn" class="btn-secondary">Logout</button>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- Sidebar: Form to create Org -->
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <div class="glass-panel" style="padding: 24px; background: rgba(255,255,255,0.01); border-radius: 12px;">
+            <h3 style="margin-bottom: 20px; font-size: 1.15rem; font-weight: 600;">Create Organization</h3>
+            
+            <div id="create-alert" class="alert"></div>
+
+            <form id="create-org-form">
+              <div class="form-group">
+                <label for="org-name">Organization Name</label>
+                <input type="text" id="org-name" class="form-control" placeholder="e.g. Acme Corp" required>
+              </div>
+              <button type="submit" class="btn">Add Organization</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Main Area: List of Orgs -->
+        <div>
+          <h3 style="margin-bottom: 20px; font-size: 1.15rem; font-weight: 600; display: flex; justify-content: space-between; align-items: center;">
+            <span>Registered Organizations</span>
+            <button id="refresh-btn" class="btn-secondary" style="font-size: 0.8rem; padding: 4px 10px;">🔄 Refresh</button>
+          </h3>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 10%;">ID</th>
+                  <th style="width: 40%;">Name</th>
+                  <th style="width: 25%;">Active Admins</th>
+                  <th style="width: 25%;">Feature Flags</th>
+                </tr>
+              </thead>
+              <tbody id="orgs-table-body">
+                <tr>
+                  <td colspan="4" class="loading-row">Loading organizations...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = '/api';
+    
+    // Elements
+    const loginView = document.getElementById('login-view');
+    const dashboardView = document.getElementById('dashboard-view');
+    const loginForm = document.getElementById('login-form');
+    const loginAlert = document.getElementById('login-alert');
+    const createOrgForm = document.getElementById('create-org-form');
+    const createAlert = document.getElementById('create-alert');
+    const orgsTableBody = document.getElementById('orgs-table-body');
+    const logoutBtn = document.getElementById('logout-btn');
+    const userDisplay = document.getElementById('user-display');
+    const refreshBtn = document.getElementById('refresh-btn');
+
+    // Page initialization
+    document.addEventListener('DOMContentLoaded', () => {
+      checkAuth();
+    });
+
+    function checkAuth() {
+      const token = localStorage.getItem('super_admin_token');
+      const username = localStorage.getItem('super_admin_username');
+      
+      if (token) {
+        userDisplay.textContent = `🛡️ ${username}`;
+        showView('dashboard');
+        loadOrganizations();
+      } else {
+        showView('login');
+      }
+    }
+
+    function showView(viewName) {
+      if (viewName === 'login') {
+        dashboardView.classList.remove('active');
+        setTimeout(() => {
+          dashboardView.style.display = 'none';
+          loginView.style.display = 'block';
+          setTimeout(() => loginView.classList.add('active'), 50);
+        }, 300);
+      } else {
+        loginView.classList.remove('active');
+        setTimeout(() => {
+          loginView.style.display = 'none';
+          dashboardView.style.display = 'block';
+          setTimeout(() => dashboardView.classList.add('active'), 50);
+        }, 300);
+      }
+    }
+
+    // Login Submission
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginAlert.className = 'alert';
+      loginAlert.style.display = 'none';
+
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+
+      try {
+        const response = await fetch(`${API_URL}/auth/super-login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Authentication failed');
+        }
+
+        // Store Token & Credentials
+        localStorage.setItem('super_admin_token', data.token);
+        localStorage.setItem('super_admin_username', data.username);
+        
+        loginAlert.textContent = 'Login successful!';
+        loginAlert.className = 'alert alert-success';
+        loginAlert.style.display = 'block';
+
+        setTimeout(() => {
+          loginForm.reset();
+          checkAuth();
+        }, 800);
+
+      } catch (err) {
+        loginAlert.textContent = err.message;
+        loginAlert.className = 'alert alert-error';
+        loginAlert.style.display = 'block';
+      }
+    });
+
+    // Logout
+    logoutBtn.addEventListener('click', () => {
+      localStorage.removeItem('super_admin_token');
+      localStorage.removeItem('super_admin_username');
+      checkAuth();
+    });
+
+    // Refresh organizations
+    refreshBtn.addEventListener('click', () => {
+      loadOrganizations();
+    });
+
+    // Create Organization
+    createOrgForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      createAlert.className = 'alert';
+      createAlert.style.display = 'none';
+
+      const name = document.getElementById('org-name').value;
+      const token = localStorage.getItem('super_admin_token');
+
+      try {
+        const response = await fetch(`${API_URL}/organizations`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ name })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to create organization');
+        }
+
+        createAlert.textContent = `Organization "${data.name}" created successfully!`;
+        createAlert.className = 'alert alert-success';
+        createAlert.style.display = 'block';
+        createOrgForm.reset();
+
+        loadOrganizations();
+
+        setTimeout(() => {
+          createAlert.style.display = 'none';
+        }, 4000);
+
+      } catch (err) {
+        createAlert.textContent = err.message;
+        createAlert.className = 'alert alert-error';
+        createAlert.style.display = 'block';
+      }
+    });
+
+    // Fetch and Load Organizations
+    async function loadOrganizations() {
+      orgsTableBody.innerHTML = '<tr><td colspan="4" class="loading-row">Loading organizations...</td></tr>';
+      
+      try {
+        const response = await fetch(`${API_URL}/organizations`);
+        if (!response.ok) throw new Error('Could not fetch organizations');
+        const orgs = await response.json();
+
+        if (orgs.length === 0) {
+          orgsTableBody.innerHTML = '<tr><td colspan="4" class="loading-row">No organizations registered yet.</td></tr>';
+          return;
+        }
+
+        orgsTableBody.innerHTML = '';
+        orgs.forEach(org => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="org-id">#${org.id}</td>
+            <td style="font-weight: 500;">${escapeHTML(org.name)}</td>
+            <td><span class="stat-badge">${org.admin_count}</span></td>
+            <td><span class="stat-badge purple">${org.flag_count}</span></td>
+          `;
+          orgsTableBody.appendChild(tr);
+        });
+
+      } catch (err) {
+        orgsTableBody.innerHTML = `<tr><td colspan="4" class="loading-row" style="color: var(--error-color);">Error: ${err.message}</td></tr>`;
+      }
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>'"]/g, 
+        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+      );
+    }
+  </script>
+</body>
+</html>
